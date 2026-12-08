@@ -1,0 +1,228 @@
+import 'dart:async';
+
+import 'package:clothify/core/providers/repository_providers.dart';
+import 'package:clothify/domain/enums/category.dart';
+import 'package:clothify/domain/enums/clothing_size.dart';
+import 'package:clothify/domain/enums/order_status.dart';
+import 'package:clothify/domain/enums/user_role.dart';
+import 'package:clothify/domain/models/admin_metrics.dart';
+import 'package:clothify/domain/models/order.dart';
+import 'package:clothify/domain/models/user_profile.dart';
+import 'package:clothify/features/catalog/viewmodels/catalog_viewmodel.dart';
+import 'package:clothify/features/orders/viewmodels/orders_viewmodel.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+/**
+ * Fetches aggregate KPI metrics for the Admin Overview dashboard tab.
+ */
+final adminMetricsProvider = FutureProvider<AdminMetrics>((ref) async {
+  return ref.watch(adminRepositoryProvider).getDashboardMetrics();
+});
+
+/**
+ * MVVM ViewModel managing the active [OrderStatus] filter on the Admin Orders tab.
+ */
+class AdminOrderFilterViewModel extends Notifier<OrderStatus?> {
+  @override
+  OrderStatus? build() => null;
+
+  /**
+   * Filters admin orders by [status], or displays all orders when `null`.
+   *
+   * @param status Target [OrderStatus] filter or `null`.
+   */
+  void setStatus(OrderStatus? status) => state = status;
+}
+
+/**
+ * Provides the [AdminOrderFilterViewModel] controlling order status filtering.
+ */
+final adminOrderStatusFilterProvider =
+    NotifierProvider<AdminOrderFilterViewModel, OrderStatus?>(
+  AdminOrderFilterViewModel.new,
+);
+
+/**
+ * Fetches all store orders matching the current [AdminOrderFilterViewModel].
+ */
+final adminOrdersProvider = FutureProvider<List<Order>>((ref) async {
+  final status = ref.watch(adminOrderStatusFilterProvider);
+  return ref.watch(adminRepositoryProvider).getAllOrders(status: status);
+});
+
+/**
+ * Fetches all registered customer and administrator profiles for RBAC management.
+ */
+final adminUsersProvider = FutureProvider<List<UserProfile>>((ref) async {
+  return ref.watch(adminRepositoryProvider).getAllUsers();
+});
+
+/**
+ * MVVM ViewModel coordinating Admin Dashboard mutations across orders, catalog
+ * products/variants, and user roles.
+ *
+ * @see AdminRepository
+ */
+class AdminViewModel extends AutoDisposeAsyncNotifier<void> {
+  @override
+  FutureOr<void> build() {}
+
+  /**
+   * Invalidates all dashboard, catalog, and order projections to pull fresh data.
+   */
+  void refreshAll() {
+    ref.invalidate(adminMetricsProvider);
+    ref.invalidate(adminOrdersProvider);
+    ref.invalidate(adminUsersProvider);
+    ref.invalidate(catalogProductsProvider);
+    ref.invalidate(ordersProvider);
+  }
+
+  /**
+   * Transitions [orderId] to [newStatus] and refreshes store KPIs.
+   *
+   * @param orderId Target order identifier.
+   * @param newStatus Target [OrderStatus].
+   * @return `true` when the transition succeeded.
+   */
+  Future<bool> updateOrderStatus({
+    required String orderId,
+    required OrderStatus newStatus,
+  }) async {
+    state = const AsyncLoading();
+    state = await AsyncValue.guard(() async {
+      await ref.read(adminRepositoryProvider).updateOrderStatus(
+            orderId: orderId,
+            newStatus: newStatus,
+          );
+      refreshAll();
+    });
+    return !state.hasError;
+  }
+
+  /**
+   * Promotes or demotes [userId] to [role].
+   *
+   * @param userId Target account identifier.
+   * @param role Target [UserRole].
+   * @return `true` when the role update succeeded.
+   */
+  Future<bool> setUserRole({
+    required String userId,
+    required UserRole role,
+  }) async {
+    state = const AsyncLoading();
+    state = await AsyncValue.guard(() async {
+      await ref.read(adminRepositoryProvider).setUserRole(
+            userId: userId,
+            role: role,
+          );
+      ref.invalidate(adminUsersProvider);
+      ref.invalidate(adminMetricsProvider);
+    });
+    return !state.hasError;
+  }
+
+  /**
+   * Creates or updates a catalog product and refreshes dashboard and shop lists.
+   *
+   * @param productId Existing product ID to update, or `null` to create.
+   * @param title Product display title.
+   * @param description Product description text.
+   * @param price Unit price in USD.
+   * @param category Apparel [Category].
+   * @param imageUrl Optional preview image URL.
+   * @return `true` if the product was saved.
+   */
+  Future<bool> upsertProduct({
+    String? productId,
+    required String title,
+    required String description,
+    required double price,
+    required Category category,
+    required String imageUrl,
+  }) async {
+    state = const AsyncLoading();
+    state = await AsyncValue.guard(() async {
+      await ref.read(adminRepositoryProvider).upsertProduct(
+            productId: productId,
+            title: title,
+            description: description,
+            price: price,
+            category: category,
+            imageUrl: imageUrl,
+          );
+      refreshAll();
+    });
+    return !state.hasError;
+  }
+
+  /**
+   * Deletes the product identified by [productId] and its child variants.
+   *
+   * @param productId Target product identifier.
+   * @return `true` when deletion succeeded.
+   */
+  Future<bool> deleteProduct(String productId) async {
+    state = const AsyncLoading();
+    state = await AsyncValue.guard(() async {
+      await ref.read(adminRepositoryProvider).deleteProduct(productId);
+      refreshAll();
+    });
+    return !state.hasError;
+  }
+
+  /**
+   * Creates or restocks a size/colour variant for [productId].
+   *
+   * @param variantId Existing variant ID to update, or `null` to insert/upsert.
+   * @param productId Parent product identifier.
+   * @param size Variant [ClothingSize].
+   * @param color Variant colour label.
+   * @param stockQty Available stock quantity (`>= 0`).
+   * @return `true` when the variant was saved.
+   */
+  Future<bool> upsertVariant({
+    String? variantId,
+    required String productId,
+    required ClothingSize size,
+    required String color,
+    required int stockQty,
+  }) async {
+    state = const AsyncLoading();
+    state = await AsyncValue.guard(() async {
+      await ref.read(adminRepositoryProvider).upsertVariant(
+            variantId: variantId,
+            productId: productId,
+            size: size,
+            color: color,
+            stockQty: stockQty,
+          );
+      refreshAll();
+    });
+    return !state.hasError;
+  }
+
+  /**
+   * Deletes the variant SKU identified by [variantId].
+   *
+   * @param variantId Target variant identifier.
+   * @return `true` when deletion succeeded.
+   */
+  Future<bool> deleteVariant(String variantId) async {
+    state = const AsyncLoading();
+    state = await AsyncValue.guard(() async {
+      await ref.read(adminRepositoryProvider).deleteVariant(variantId);
+      refreshAll();
+    });
+    return !state.hasError;
+  }
+}
+
+/**
+ * Provides the [AdminViewModel] bound to [AdminDashboardScreen] and its tabs.
+ */
+final adminViewModelProvider =
+    AutoDisposeAsyncNotifierProvider<AdminViewModel, void>(
+  AdminViewModel.new,
+);

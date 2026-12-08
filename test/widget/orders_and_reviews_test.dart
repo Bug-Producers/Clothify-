@@ -1,0 +1,84 @@
+import 'package:clothify/data/in_memory/in_memory_store.dart';
+import 'package:clothify/domain/enums/order_status.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'test_app_harness.dart';
+
+void main() {
+  group('Order Status Tracking & Product Reviews (F6, F7)', () {
+    testWidgets('views seeded delivered order and submits a product review',
+        (tester) async {
+      final store = InMemoryStore(startAuthenticated: true);
+      addTearDown(store.dispose);
+
+      await pumpClothifyApp(tester, store: store);
+
+      // Navigate to Orders tab
+      await tester.tap(find.text('Orders'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('CLF-20261120-9482A1'), findsOneWidget);
+      expect(find.text('Delivered'), findsWidgets);
+
+      // Open Order Detail
+      await tester.tap(find.byKey(const ValueKey('order-ord-seed-1')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Oxford Tailored Shirt'), findsOneWidget);
+      expect(find.text('Selvedge Slim Chino'), findsOneWidget);
+
+      // Rate & Review first order item
+      await tester.tap(find.byKey(const ValueKey('rate-item-oi-seed-1')));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.byKey(const ValueKey('review-comment-input')),
+        'Clean stitching and accurate fit.',
+      );
+      await tester.tap(find.byKey(const ValueKey('review-submit-button')));
+      await tester.pumpAndSettle();
+
+      expect(
+        store.reviews.any(
+          (r) => r.comment == 'Clean stitching and accurate fit.',
+        ),
+        isTrue,
+      );
+    });
+
+    testWidgets('cancels a pending order from order detail screen',
+        (tester) async {
+      final store = InMemoryStore(startAuthenticated: true);
+      addTearDown(store.dispose);
+
+      // Seed a pending order
+      final pendingOrder = store.ordersById['ord-seed-1']!;
+      store.ordersById['ord-pending-2'] = pendingOrder.copyWith(
+        orderId: 'ord-pending-2',
+        trackingId: 'CLF-PENDING-2',
+        status: OrderStatus.pending,
+      );
+
+      await pumpClothifyApp(tester, store: store);
+
+      await tester.tap(find.text('Orders'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey('order-ord-pending-2')));
+      await tester.pumpAndSettle();
+
+      final cancelBtn = find.byKey(const ValueKey('cancel-order-button'));
+      await tester.scrollUntilVisible(cancelBtn, 120);
+      await tester.ensureVisible(cancelBtn);
+      await tester.pumpAndSettle();
+      await tester.tap(cancelBtn);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Cancel Order'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('This order has been cancelled.'), findsOneWidget);
+    });
+  });
+}
