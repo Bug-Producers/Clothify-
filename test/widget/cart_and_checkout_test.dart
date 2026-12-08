@@ -56,8 +56,47 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('confirm-order-button')));
       await tester.pumpAndSettle();
 
-      expect(find.text('Order Confirmed!'), findsOneWidget);
+      expect(find.text('Order Placed — Pending Approval'), findsOneWidget);
       expect(find.byKey(const ValueKey('track-order-button')), findsOneWidget);
+    });
+
+    testWidgets(
+        'tapping View Cart after pressing Back from product detail navigates to cart and dismisses SnackBar',
+        (tester) async {
+      final store = InMemoryStore(startAuthenticated: true);
+      addTearDown(store.dispose);
+
+      await pumpClothifyApp(tester, store: store);
+
+      // Open product detail
+      await tester.tap(find.text('Oxford Tailored Shirt'));
+      await tester.pumpAndSettle();
+
+      // Add to cart -> SnackBar appears with "View Cart"
+      final addButton = find.byKey(const ValueKey('add-to-cart-button'));
+      await tester.scrollUntilVisible(addButton, 200);
+      await tester.ensureVisible(addButton);
+      await tester.pumpAndSettle();
+      await tester.tap(addButton);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+
+      expect(find.text('View Cart'), findsOneWidget);
+
+      // User presses Back to continue browsing CatalogScreen
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('catalog-search')), findsOneWidget);
+
+      // User taps "View Cart" on the still-visible SnackBar
+      expect(find.text('View Cart'), findsOneWidget);
+      await tester.tap(find.text('View Cart'));
+      await tester.pumpAndSettle();
+
+      // Navigates to Shopping Cart and dismisses the SnackBar cleanly
+      expect(find.text('Shopping Cart'), findsOneWidget);
+      expect(find.text('Oxford Tailored Shirt'), findsOneWidget);
+      expect(find.text('View Cart'), findsNothing);
     });
   });
 }

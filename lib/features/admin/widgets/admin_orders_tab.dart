@@ -128,7 +128,7 @@ class AdminOrdersTab extends ConsumerWidget {
                                   child: _HeaderLabel('Items'),
                                 ),
                                 Expanded(
-                                  flex: 3,
+                                  flex: 2,
                                   child: _HeaderLabel('Shipping Address'),
                                 ),
                                 Expanded(
@@ -136,7 +136,7 @@ class AdminOrdersTab extends ConsumerWidget {
                                   child: _HeaderLabel('Total'),
                                 ),
                                 Expanded(
-                                  flex: 2,
+                                  flex: 3,
                                   child: _HeaderLabel('Status'),
                                 ),
                               ],
@@ -243,7 +243,7 @@ class _AdminOrderTableRow extends ConsumerWidget {
             ),
           ),
           Expanded(
-            flex: 3,
+            flex: 2,
             child: Text(
               order.shippingAddress,
               maxLines: 1,
@@ -265,25 +265,30 @@ class _AdminOrderTableRow extends ConsumerWidget {
             ),
           ),
           Expanded(
-            flex: 2,
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(
-                    color: theme.colorScheme.outline.withValues(alpha: 0.55),
+            flex: 3,
+            child: Wrap(
+              spacing: AppSpacing.xs,
+              runSpacing: AppSpacing.xxs,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: theme.colorScheme.outline.withValues(alpha: 0.55),
+                    ),
+                  ),
+                  child: DropdownButtonHideUnderline(
+                    child: _OrderStatusDropdown(
+                      order: order,
+                      isLocked: isLocked,
+                      busy: busy,
+                    ),
                   ),
                 ),
-                child: DropdownButtonHideUnderline(
-                  child: _OrderStatusDropdown(
-                    order: order,
-                    isLocked: isLocked,
-                    busy: busy,
-                  ),
-                ),
-              ),
+                _QuickAdvanceButton(order: order, busy: busy),
+              ],
             ),
           ),
         ],
@@ -346,15 +351,18 @@ class _AdminOrderCard extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: AppSpacing.sm),
-            Row(
+            Wrap(
+              spacing: AppSpacing.xs,
+              runSpacing: AppSpacing.xs,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 Text('Status:', style: theme.textTheme.labelLarge),
-                const SizedBox(width: AppSpacing.sm),
                 _OrderStatusDropdown(
                   order: order,
                   isLocked: isLocked,
                   busy: busy,
                 ),
+                _QuickAdvanceButton(order: order, busy: busy),
               ],
             ),
           ],
@@ -410,6 +418,69 @@ class _OrderStatusDropdown extends ConsumerWidget {
             ),
           )
           .toList(),
+    );
+  }
+}
+
+class _QuickAdvanceButton extends ConsumerWidget {
+  const _QuickAdvanceButton({
+    required this.order,
+    required this.busy,
+  });
+
+  final Order order;
+  final bool busy;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final spec = switch (order.status) {
+      OrderStatus.pending => (
+          key: ValueKey('admin-accept-order-${order.orderId}'),
+          label: 'Accept',
+          next: OrderStatus.confirmed,
+        ),
+      OrderStatus.confirmed => (
+          key: ValueKey('admin-ship-order-${order.orderId}'),
+          label: 'Ship',
+          next: OrderStatus.shipped,
+        ),
+      OrderStatus.shipped => (
+          key: ValueKey('admin-deliver-order-${order.orderId}'),
+          label: 'Deliver',
+          next: OrderStatus.delivered,
+        ),
+      OrderStatus.delivered || OrderStatus.cancelled => null,
+    };
+
+    if (spec == null) return const SizedBox.shrink();
+
+    return FilledButton(
+      key: spec.key,
+      style: FilledButton.styleFrom(
+        minimumSize: const Size(0, 34),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      ),
+      onPressed: busy
+          ? null
+          : () async {
+              final ok = await ref
+                  .read(adminViewModelProvider.notifier)
+                  .updateOrderStatus(
+                    orderId: order.orderId,
+                    newStatus: spec.next,
+                  );
+              if (!context.mounted) return;
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(
+                    ok
+                        ? 'Order ${order.trackingId} -> ${spec.next.label}'
+                        : 'Failed to update order status',
+                  ),
+                ),
+              );
+            },
+      child: Text(spec.label),
     );
   }
 }

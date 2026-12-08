@@ -23,7 +23,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// Shared in-memory store used when Supabase env vars are not configured.
 final inMemoryStoreProvider = Provider<InMemoryStore>((ref) {
-  final store = InMemoryStore();
+  final store = InMemoryStore(includeExpandedCatalog: true);
   ref.onDispose(store.dispose);
   return store;
 });

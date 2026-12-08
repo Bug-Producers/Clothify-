@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:clothify/data/in_memory/expanded_seed_catalog.dart';
 import 'package:clothify/data/in_memory/seed_data.dart';
 import 'package:clothify/domain/enums/category.dart';
 import 'package:clothify/domain/models/cart.dart';
@@ -17,6 +18,7 @@ class InMemoryStore {
   InMemoryStore({
     bool startAuthenticated = false,
     bool startAsAdmin = false,
+    bool includeExpandedCatalog = false,
   }) {
     final demo = SeedData.createDemoUser();
     usersById[demo.userId] = demo;
@@ -34,6 +36,15 @@ class InMemoryStore {
       productsById[product.productId] = product;
       for (final variant in product.variants) {
         variantsById[variant.variantId] = variant;
+      }
+    }
+
+    if (includeExpandedCatalog) {
+      for (final product in ExpandedSeedCatalog.createProducts()) {
+        productsById[product.productId] = product;
+        for (final variant in product.variants) {
+          variantsById[variant.variantId] = variant;
+        }
       }
     }
 

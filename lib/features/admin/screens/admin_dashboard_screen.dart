@@ -55,6 +55,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    ref.watch(adminOrdersRealtimeProvider);
     final metrics = ref.watch(adminMetricsProvider).valueOrNull;
     final usersCount = ref.watch(adminUsersProvider).valueOrNull?.length;
     final categoriesCount = ref.watch(categoriesProvider).valueOrNull?.length;

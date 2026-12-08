@@ -17,6 +17,7 @@ class OrdersScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(ordersRealtimeProvider);
     final ordersAsync = ref.watch(ordersProvider);
 
     return Scaffold(
@@ -82,6 +83,13 @@ class _OrderCard extends StatelessWidget {
       OrderStatus.pending => theme.colorScheme.primary,
     };
 
+    final isPending = order.status == OrderStatus.pending;
+    final headerTitle =
+        isPending ? 'Order Pending Approval' : order.trackingId;
+    final subtitleText = isPending
+        ? 'Awaiting store confirmation • ${dateFmt.format(order.orderDate)} • ${order.items.length} item${order.items.length == 1 ? '' : 's'}'
+        : '${dateFmt.format(order.orderDate)} • ${order.items.length} item${order.items.length == 1 ? '' : 's'}';
+
     return Card(
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -95,12 +103,17 @@ class _OrderCard extends StatelessWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    order.trackingId,
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
+                  Expanded(
+                    child: Text(
+                      headerTitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
+                  const SizedBox(width: AppSpacing.xs),
                   Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: AppSpacing.xs,
@@ -123,7 +136,7 @@ class _OrderCard extends StatelessWidget {
               ),
               const SizedBox(height: AppSpacing.xs),
               Text(
-                '${dateFmt.format(order.orderDate)} • ${order.items.length} item${order.items.length == 1 ? '' : 's'}',
+                subtitleText,
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),

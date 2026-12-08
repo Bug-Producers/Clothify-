@@ -21,7 +21,14 @@ class OrderConfirmationScreen extends StatelessWidget {
     final theme = Theme.of(context);
     final currency = NumberFormat.currency(symbol: r'$', decimalDigits: 2);
 
-    return Scaffold(
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) {
+          context.go('/');
+        }
+      },
+      child: Scaffold(
       body: SafeArea(
         child: Center(
           child: Padding(
@@ -33,13 +40,13 @@ class OrderConfirmationScreen extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Icon(
-                    Icons.check_circle_rounded,
+                    Icons.hourglass_top_rounded,
                     size: 72,
-                    color: theme.colorScheme.tertiary,
+                    color: theme.colorScheme.secondary,
                   ),
                   const SizedBox(height: AppSpacing.md),
                   Text(
-                    'Order Confirmed!',
+                    'Order Placed — Pending Approval',
                     style: theme.textTheme.headlineSmall?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
@@ -47,7 +54,7 @@ class OrderConfirmationScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: AppSpacing.xs),
                   Text(
-                    'Thank you for your order. We will notify you as it ships.',
+                    'Your order has been sent to Clothify and is awaiting store confirmation. Tracking will appear once accepted.',
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
@@ -59,9 +66,9 @@ class OrderConfirmationScreen extends StatelessWidget {
                       padding: const EdgeInsets.all(AppSpacing.md),
                       child: Column(
                         children: [
-                          _InfoRow(
-                            label: 'Tracking ID',
-                            value: result.trackingId,
+                          const _InfoRow(
+                            label: 'Order Status',
+                            value: 'Pending Approval',
                           ),
                           const SizedBox(height: AppSpacing.xs),
                           _InfoRow(
@@ -76,7 +83,7 @@ class OrderConfirmationScreen extends StatelessWidget {
                   FilledButton(
                     key: const ValueKey('track-order-button'),
                     onPressed: () => context.go('/orders/${result.orderId}'),
-                    child: const Text('Track Order'),
+                    child: const Text('View Order Status'),
                   ),
                   const SizedBox(height: AppSpacing.sm),
                   OutlinedButton(
@@ -88,6 +95,7 @@ class OrderConfirmationScreen extends StatelessWidget {
             ),
           ),
         ),
+      ),
       ),
     );
   }

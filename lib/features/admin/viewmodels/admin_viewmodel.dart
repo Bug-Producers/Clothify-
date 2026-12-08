@@ -11,6 +11,7 @@ import 'package:clothify/domain/models/user_profile.dart';
 import 'package:clothify/features/catalog/viewmodels/catalog_viewmodel.dart';
 import 'package:clothify/features/orders/viewmodels/orders_viewmodel.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 /**
  * Fetches aggregate KPI metrics for the Admin Overview dashboard tab.
@@ -95,6 +96,32 @@ final adminUsersProvider = FutureProvider<List<UserProfile>>((ref) async {
 });
 
 /**
+ * Subscribes to Supabase Realtime changes on `public.orders` so new mobile
+ * orders and cancellations appear immediately on the Admin Dashboard.
+ */
+final adminOrdersRealtimeProvider = Provider.autoDispose<void>((ref) {
+  final isSupabase = ref.watch(isSupabaseModeProvider);
+  if (!isSupabase) return;
+
+  final client = Supabase.instance.client;
+  final channel = client
+      .channel('admin-orders-feed')
+      .onPostgresChanges(
+        event: PostgresChangeEvent.all,
+        schema: 'public',
+        table: 'orders',
+        callback: (_) {
+          ref.invalidate(adminOrdersProvider);
+          ref.invalidate(adminMetricsProvider);
+          ref.invalidate(catalogProductsProvider);
+        },
+      )
+      .subscribe();
+
+  ref.onDispose(() => client.removeChannel(channel));
+});
+
+/**
  * MVVM ViewModel coordinating Admin Dashboard mutations across orders, catalog
  * products/variants, and user roles.
  *
@@ -134,6 +161,7 @@ class AdminViewModel extends AutoDisposeAsyncNotifier<void> {
             newStatus: newStatus,
           );
       refreshAll();
+      ref.invalidate(orderDetailProvider(orderId));
     });
     return !state.hasError;
   }

@@ -65,5 +65,26 @@ void main() {
         );
       }
     });
+
+    test('expanded offline catalog provides 150 products (50 per category)',
+        () async {
+      final expandedStore = InMemoryStore(includeExpandedCatalog: true);
+      addTearDown(expandedStore.dispose);
+      final expandedRepo = InMemoryProductRepository(expandedStore);
+
+      final all = await expandedRepo.getProducts();
+      final men =
+          await expandedRepo.getProducts(const ProductFilter(category: Category.men));
+      final women = await expandedRepo
+          .getProducts(const ProductFilter(category: Category.women));
+      final kids =
+          await expandedRepo.getProducts(const ProductFilter(category: Category.kids));
+
+      expect(all, hasLength(150));
+      expect(men, hasLength(50));
+      expect(women, hasLength(50));
+      expect(kids, hasLength(50));
+      expect(all.every((p) => p.variants.isNotEmpty), isTrue);
+    });
   });
 }

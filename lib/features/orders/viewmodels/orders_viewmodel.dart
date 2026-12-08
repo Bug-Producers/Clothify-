@@ -5,6 +5,7 @@ import 'package:clothify/domain/models/order.dart';
 import 'package:clothify/features/auth/viewmodels/auth_viewmodel.dart';
 import 'package:clothify/features/catalog/viewmodels/catalog_viewmodel.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 /**
  * Fetches the signed-in customer's order history sorted newest first (Use Case F6).
@@ -21,6 +22,44 @@ final ordersProvider = FutureProvider<List<Order>>((ref) async {
 final orderDetailProvider =
     FutureProvider.family<Order?, String>((ref, orderId) async {
   return ref.watch(orderRepositoryProvider).getOrderById(orderId);
+});
+
+/**
+ * Subscribes to Supabase Realtime changes on `public.orders` for the current
+ * customer so admin approvals, shipments, and deliveries reflect immediately.
+ */
+final ordersRealtimeProvider = Provider.autoDispose<void>((ref) {
+  final isSupabase = ref.watch(isSupabaseModeProvider);
+  final user = ref.watch(currentUserProvider);
+  if (!isSupabase || user == null) return;
+
+  final client = Supabase.instance.client;
+  final channel = client
+      .channel('customer-orders-${user.userId}')
+      .onPostgresChanges(
+        event: PostgresChangeEvent.all,
+        schema: 'public',
+        table: 'orders',
+        filter: PostgresChangeFilter(
+          type: PostgresChangeFilterType.eq,
+          column: 'user_id',
+          value: user.userId,
+        ),
+        callback: (payload) {
+          ref.invalidate(ordersProvider);
+          final orderId = (payload.newRecord['order_id'] ??
+              payload.oldRecord['order_id']) as String?;
+          if (orderId != null) {
+            ref.invalidate(orderDetailProvider(orderId));
+          } else {
+            ref.invalidate(orderDetailProvider);
+          }
+          ref.invalidate(catalogProductsProvider);
+        },
+      )
+      .subscribe();
+
+  ref.onDispose(() => client.removeChannel(channel));
 });
 
 /**

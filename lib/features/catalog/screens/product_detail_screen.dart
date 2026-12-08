@@ -70,21 +70,34 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
     if (!mounted) return;
 
     if (ok) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      final router = GoRouter.of(context);
+      final messenger = ScaffoldMessenger.of(context);
+      messenger.hideCurrentSnackBar();
+      messenger.showSnackBar(
         SnackBar(
+          behavior: SnackBarBehavior.floating,
+          duration: const Duration(seconds: 3),
           content: Text(
             'Added ${product.title} (${variant.size.label} / ${variant.color}) to cart',
           ),
           action: SnackBarAction(
             label: 'View Cart',
-            onPressed: () => context.go('/cart'),
+            onPressed: () {
+              messenger.hideCurrentSnackBar();
+              router.go('/cart');
+            },
           ),
         ),
       );
     } else {
       final error = ref.read(cartViewModelProvider).error;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error?.toString() ?? 'Could not add to cart')),
+      final messenger = ScaffoldMessenger.of(context);
+      messenger.hideCurrentSnackBar();
+      messenger.showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          content: Text(error?.toString() ?? 'Could not add to cart'),
+        ),
       );
     }
   }

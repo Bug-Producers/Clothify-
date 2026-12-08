@@ -245,7 +245,7 @@ void main() {
         await tester.tap(find.byKey(const ValueKey('confirm-order-button')));
         await tester.pumpAndSettle();
 
-        expect(find.text('Order Confirmed!'), findsOneWidget);
+        expect(find.text('Order Placed — Pending Approval'), findsOneWidget);
         expect(store.variantsById['v-m1-m-wht']!.stockQty, 6);
         expect(store.cartsByUserId[SeedData.demoUserId]!.isEmpty, isTrue);
 
