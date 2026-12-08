@@ -2,6 +2,7 @@ import 'package:clothify/core/theme/app_spacing.dart';
 import 'package:clothify/domain/enums/category.dart';
 import 'package:clothify/domain/models/product.dart';
 import 'package:clothify/features/admin/viewmodels/admin_viewmodel.dart';
+import 'package:clothify/features/catalog/viewmodels/catalog_viewmodel.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -72,6 +73,12 @@ class _ProductEditorDialogState extends ConsumerState<ProductEditorDialog> {
   @override
   Widget build(BuildContext context) {
     final busy = ref.watch(adminViewModelProvider).isLoading;
+    final availableCategories =
+        ref.watch(categoriesProvider).valueOrNull ?? Category.defaults;
+    final dropdownCategories = <Category>[
+      ...availableCategories,
+      if (!availableCategories.contains(_category)) _category,
+    ];
 
     return AlertDialog(
       title: Text(
@@ -98,7 +105,7 @@ class _ProductEditorDialogState extends ConsumerState<ProductEditorDialog> {
                 key: const ValueKey('admin-product-category'),
                 initialValue: _category,
                 decoration: const InputDecoration(labelText: 'Category'),
-                items: Category.values
+                items: dropdownCategories
                     .map(
                       (c) => DropdownMenuItem<Category>(
                         value: c,

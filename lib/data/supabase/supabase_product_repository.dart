@@ -1,3 +1,4 @@
+import 'package:clothify/domain/enums/category.dart';
 import 'package:clothify/domain/models/product.dart';
 import 'package:clothify/domain/models/product_variant.dart';
 import 'package:clothify/domain/repositories/product_repository.dart';
@@ -19,11 +20,26 @@ class SupabaseProductRepository implements ProductRepository {
 
   final SupabaseClient _client;
 
+  static const String _productSelect =
+      '*, categories(slug, label, sort_order), product_variants(*)';
+
+  @override
+  Future<List<Category>> getCategories() async {
+    final rows = await _client
+        .from('categories')
+        .select('slug, label, sort_order')
+        .order('sort_order', ascending: true)
+        .order('label', ascending: true);
+    return (rows as List<dynamic>)
+        .map((row) => Category.fromJson(row as Map<String, dynamic>))
+        .toList();
+  }
+
   @override
   Future<List<Product>> getProducts([
     ProductFilter filter = const ProductFilter(),
   ]) async {
-    var query = _client.from('products').select('*, product_variants(*)');
+    var query = _client.from('products').select(_productSelect);
 
     if (filter.category != null) {
       query = query.eq('category', filter.category!.dbValue);
@@ -59,7 +75,7 @@ class SupabaseProductRepository implements ProductRepository {
   Future<Product?> getProductById(String productId) async {
     final row = await _client
         .from('products')
-        .select('*, product_variants(*)')
+        .select(_productSelect)
         .eq('product_id', productId)
         .maybeSingle();
     if (row == null) return null;

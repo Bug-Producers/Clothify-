@@ -51,6 +51,43 @@ final adminOrdersProvider = FutureProvider<List<Order>>((ref) async {
 });
 
 /**
+ * Stock level filter modes for the Admin Stock Management console.
+ */
+enum AdminStockFilter {
+  all('All SKUs'),
+  lowStock('Low Stock'),
+  outOfStock('Out of Stock'),
+  inStock('In Stock');
+
+  const AdminStockFilter(this.label);
+
+  final String label;
+}
+
+/**
+ * MVVM ViewModel managing the active [AdminStockFilter] on the Admin Stock tab.
+ */
+class AdminStockFilterViewModel extends Notifier<AdminStockFilter> {
+  @override
+  AdminStockFilter build() => AdminStockFilter.all;
+
+  /**
+   * Switches the active SKU inventory filter to [filter].
+   *
+   * @param filter Destination [AdminStockFilter].
+   */
+  void setFilter(AdminStockFilter filter) => state = filter;
+}
+
+/**
+ * Provides the [AdminStockFilterViewModel] controlling inventory table filtering.
+ */
+final adminStockFilterProvider =
+    NotifierProvider<AdminStockFilterViewModel, AdminStockFilter>(
+  AdminStockFilterViewModel.new,
+);
+
+/**
  * Fetches all registered customer and administrator profiles for RBAC management.
  */
 final adminUsersProvider = FutureProvider<List<UserProfile>>((ref) async {
@@ -74,6 +111,7 @@ class AdminViewModel extends AutoDisposeAsyncNotifier<void> {
     ref.invalidate(adminMetricsProvider);
     ref.invalidate(adminOrdersProvider);
     ref.invalidate(adminUsersProvider);
+    ref.invalidate(categoriesProvider);
     ref.invalidate(catalogProductsProvider);
     ref.invalidate(ordersProvider);
   }
@@ -213,6 +251,71 @@ class AdminViewModel extends AutoDisposeAsyncNotifier<void> {
     state = const AsyncLoading();
     state = await AsyncValue.guard(() async {
       await ref.read(adminRepositoryProvider).deleteVariant(variantId);
+      refreshAll();
+    });
+    return !state.hasError;
+  }
+
+  /**
+   * Adjusts available stock for [variantId] by [delta] or an exact [newStockQty].
+   *
+   * @param variantId Target variant SKU UUID.
+   * @param delta Positive or negative relative adjustment.
+   * @param newStockQty Absolute stock quantity override (`>= 0`).
+   * @return `true` when stock was updated.
+   */
+  Future<bool> adjustVariantStock({
+    required String variantId,
+    int? delta,
+    int? newStockQty,
+  }) async {
+    state = const AsyncLoading();
+    state = await AsyncValue.guard(() async {
+      await ref.read(adminRepositoryProvider).adjustVariantStock(
+            variantId: variantId,
+            delta: delta,
+            newStockQty: newStockQty,
+          );
+      refreshAll();
+    });
+    return !state.hasError;
+  }
+
+  /**
+   * Creates or updates a customizable product [Category].
+   *
+   * @param slug Existing category slug when editing, or `null` to derive from [label].
+   * @param label Category display label (`2`–`50` characters).
+   * @param sortOrder Ascending display order.
+   * @return `true` when the category was saved.
+   */
+  Future<bool> upsertCategory({
+    String? slug,
+    required String label,
+    int sortOrder = 100,
+  }) async {
+    state = const AsyncLoading();
+    state = await AsyncValue.guard(() async {
+      await ref.read(adminRepositoryProvider).upsertCategory(
+            slug: slug,
+            label: label,
+            sortOrder: sortOrder,
+          );
+      refreshAll();
+    });
+    return !state.hasError;
+  }
+
+  /**
+   * Deletes the customizable category identified by [slug].
+   *
+   * @param slug Target category slug.
+   * @return `true` when deletion succeeded.
+   */
+  Future<bool> deleteCategory(String slug) async {
+    state = const AsyncLoading();
+    state = await AsyncValue.guard(() async {
+      await ref.read(adminRepositoryProvider).deleteCategory(slug);
       refreshAll();
     });
     return !state.hasError;

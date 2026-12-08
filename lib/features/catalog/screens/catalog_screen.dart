@@ -173,7 +173,7 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
   }
 }
 
-class _CategoryBar extends StatelessWidget {
+class _CategoryBar extends ConsumerWidget {
   const _CategoryBar({
     required this.selectedCategory,
     required this.onSelect,
@@ -183,7 +183,10 @@ class _CategoryBar extends StatelessWidget {
   final ValueChanged<Category?> onSelect;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final categories =
+        ref.watch(categoriesProvider).valueOrNull ?? Category.defaults;
+
     return SizedBox(
       height: 48,
       child: ListView(
@@ -199,7 +202,7 @@ class _CategoryBar extends StatelessWidget {
               onSelected: (_) => onSelect(null),
             ),
           ),
-          ...Category.values.map(
+          ...categories.map(
             (cat) => Padding(
               padding: const EdgeInsets.only(right: AppSpacing.xs),
               child: ChoiceChip(

@@ -2,10 +2,13 @@ import 'package:clothify/core/theme/app_spacing.dart';
 import 'package:clothify/domain/models/admin_metrics.dart';
 import 'package:clothify/features/admin/viewmodels/admin_viewmodel.dart';
 import 'package:clothify/features/admin/widgets/admin_catalog_tab.dart';
+import 'package:clothify/features/admin/widgets/admin_categories_tab.dart';
 import 'package:clothify/features/admin/widgets/admin_orders_tab.dart';
 import 'package:clothify/features/admin/widgets/admin_overview_tab.dart';
+import 'package:clothify/features/admin/widgets/admin_stock_tab.dart';
 import 'package:clothify/features/admin/widgets/admin_users_tab.dart';
 import 'package:clothify/features/auth/viewmodels/auth_viewmodel.dart';
+import 'package:clothify/features/catalog/viewmodels/catalog_viewmodel.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -32,6 +35,8 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
     'Store Overview',
     'Order Management',
     'Catalog & Inventory',
+    'Stock Management',
+    'Category Management',
     'User Directory',
   ];
 
@@ -40,7 +45,9 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
       0 => const AdminOverviewTab(),
       1 => const AdminOrdersTab(),
       2 => const AdminCatalogTab(),
-      3 => const AdminUsersTab(),
+      3 => const AdminStockTab(),
+      4 => const AdminCategoriesTab(),
+      5 => const AdminUsersTab(),
       _ => const AdminOverviewTab(),
     };
   }
@@ -50,6 +57,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
     final theme = Theme.of(context);
     final metrics = ref.watch(adminMetricsProvider).valueOrNull;
     final usersCount = ref.watch(adminUsersProvider).valueOrNull?.length;
+    final categoriesCount = ref.watch(categoriesProvider).valueOrNull?.length;
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -64,6 +72,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                   onSelect: (index) => setState(() => _selectedIndex = index),
                   metrics: metrics,
                   usersCount: usersCount,
+                  categoriesCount: categoriesCount,
                 ),
                 Expanded(
                   child: Column(
@@ -135,6 +144,16 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                 label: 'Catalog',
               ),
               NavigationDestination(
+                icon: Icon(Icons.warehouse_outlined),
+                selectedIcon: Icon(Icons.warehouse_rounded),
+                label: 'Stock',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.category_outlined),
+                selectedIcon: Icon(Icons.category_rounded),
+                label: 'Categories',
+              ),
+              NavigationDestination(
                 icon: Icon(Icons.people_outline_rounded),
                 selectedIcon: Icon(Icons.people_rounded),
                 label: 'Users',
@@ -154,6 +173,7 @@ class _DesktopSidebar extends ConsumerWidget {
     required this.onSelect,
     required this.metrics,
     required this.usersCount,
+    required this.categoriesCount,
   });
 
   final double width;
@@ -161,11 +181,14 @@ class _DesktopSidebar extends ConsumerWidget {
   final ValueChanged<int> onSelect;
   final AdminMetrics? metrics;
   final int? usersCount;
+  final int? categoriesCount;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final currentUser = ref.watch(currentUserProvider);
+    final alertSkus =
+        (metrics?.lowStockVariants ?? 0) + (metrics?.outOfStockVariants ?? 0);
     final navItems = [
       (
         key: const ValueKey('admin-nav-overview'),
@@ -187,6 +210,20 @@ class _DesktopSidebar extends ConsumerWidget {
         icon: Icons.inventory_2_outlined,
         activeIcon: Icons.inventory_2_rounded,
         badge: metrics?.totalProducts,
+      ),
+      (
+        key: const ValueKey('admin-nav-stock'),
+        label: 'Stock',
+        icon: Icons.warehouse_outlined,
+        activeIcon: Icons.warehouse_rounded,
+        badge: alertSkus > 0 ? alertSkus : null,
+      ),
+      (
+        key: const ValueKey('admin-nav-categories'),
+        label: 'Categories',
+        icon: Icons.category_outlined,
+        activeIcon: Icons.category_rounded,
+        badge: categoriesCount,
       ),
       (
         key: const ValueKey('admin-nav-users'),

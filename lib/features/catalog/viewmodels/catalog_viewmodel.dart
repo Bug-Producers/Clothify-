@@ -80,6 +80,16 @@ final catalogProductsProvider = FutureProvider<List<Product>>((ref) async {
 });
 
 /**
+ * Fetches customizable apparel categories for both catalog filtering and
+ * admin product assignment.
+ *
+ * @see ProductRepository.getCategories
+ */
+final categoriesProvider = FutureProvider<List<Category>>((ref) async {
+  return ref.watch(productRepositoryProvider).getCategories();
+});
+
+/**
  * Fetches a single [Product] and its live variant stock by `productId` (Use Case F3).
  */
 final productDetailProvider =

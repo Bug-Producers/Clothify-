@@ -1,4 +1,5 @@
 import 'package:clothify/data/in_memory/in_memory_store.dart';
+import 'package:clothify/domain/enums/category.dart';
 import 'package:clothify/domain/models/product.dart';
 import 'package:clothify/domain/models/product_variant.dart';
 import 'package:clothify/domain/repositories/product_repository.dart';
@@ -7,6 +8,16 @@ class InMemoryProductRepository implements ProductRepository {
   InMemoryProductRepository(this._store);
 
   final InMemoryStore _store;
+
+  @override
+  Future<List<Category>> getCategories() async {
+    final list = _store.categoriesBySlug.values.toList()
+      ..sort((a, b) {
+        final orderCmp = a.sortOrder.compareTo(b.sortOrder);
+        return orderCmp != 0 ? orderCmp : a.label.compareTo(b.label);
+      });
+    return list;
+  }
 
   @override
   Future<List<Product>> getProducts([

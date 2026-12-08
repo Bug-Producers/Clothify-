@@ -132,5 +132,87 @@ void main() {
         throwsA(isA<ValidationFailure>()),
       );
     });
+
+    test('manages customizable categories and blocks deleting assigned ones',
+        () async {
+      final store = InMemoryStore(startAsAdmin: true);
+      addTearDown(store.dispose);
+      final adminRepo = InMemoryAdminRepository(store);
+
+      final slug = await adminRepo.upsertCategory(
+        label: 'Streetwear',
+        sortOrder: 4,
+      );
+      expect(slug, 'STREETWEAR');
+      expect(store.categoriesBySlug[slug]?.label, 'Streetwear');
+
+      // Assign a product to the custom category
+      final productId = await adminRepo.upsertProduct(
+        title: 'Graphic Hoodie',
+        description: 'Heavyweight fleece',
+        price: 79.0,
+        category: Category.fromDbValue(slug),
+        imageUrl: '',
+      );
+
+      // Cannot delete while a product uses it
+      await expectLater(
+        () => adminRepo.deleteCategory(slug),
+        throwsA(isA<ValidationFailure>()),
+      );
+
+      // Rename syncs to assigned product
+      await adminRepo.upsertCategory(
+        slug: slug,
+        label: 'Urban Streetwear',
+        sortOrder: 2,
+      );
+      expect(
+        store.productsById[productId]?.category.label,
+        'Urban Streetwear',
+      );
+
+      // Delete product then category succeeds
+      await adminRepo.deleteProduct(productId);
+      await adminRepo.deleteCategory(slug);
+      expect(store.categoriesBySlug.containsKey(slug), isFalse);
+    });
+
+    test('adjusts variant stock atomically and rejects negative quantities',
+        () async {
+      final store = InMemoryStore(startAsAdmin: true);
+      addTearDown(store.dispose);
+      final adminRepo = InMemoryAdminRepository(store);
+
+      const variantId = 'v-m1-l-wht'; // starts at 0
+      expect(store.variantsById[variantId]!.stockQty, 0);
+
+      final restocked = await adminRepo.adjustVariantStock(
+        variantId: variantId,
+        delta: 10,
+      );
+      expect(restocked, 10);
+      expect(store.variantsById[variantId]!.stockQty, 10);
+
+      final decremented = await adminRepo.adjustVariantStock(
+        variantId: variantId,
+        delta: -3,
+      );
+      expect(decremented, 7);
+
+      final exact = await adminRepo.adjustVariantStock(
+        variantId: variantId,
+        newStockQty: 25,
+      );
+      expect(exact, 25);
+
+      await expectLater(
+        () => adminRepo.adjustVariantStock(
+          variantId: variantId,
+          delta: -30,
+        ),
+        throwsA(isA<ValidationFailure>()),
+      );
+    });
   });
 }

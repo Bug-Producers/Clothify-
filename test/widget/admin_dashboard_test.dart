@@ -146,6 +146,11 @@ void main() {
       expect(find.byKey(const ValueKey('admin-nav-overview')), findsOneWidget);
       expect(find.byKey(const ValueKey('admin-nav-orders')), findsOneWidget);
       expect(find.byKey(const ValueKey('admin-nav-catalog')), findsOneWidget);
+      expect(find.byKey(const ValueKey('admin-nav-stock')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('admin-nav-categories')),
+        findsOneWidget,
+      );
       expect(find.byKey(const ValueKey('admin-nav-users')), findsOneWidget);
       expect(find.text('Store Overview'), findsOneWidget);
       expect(find.text('Total Orders'), findsOneWidget);
@@ -159,6 +164,44 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Catalog & Inventory'), findsOneWidget);
       expect(find.byKey(const ValueKey('admin-catalog-search')), findsOneWidget);
+
+      // Stock Management tab: filter Out of Stock and quick-restock +10
+      await tester.tap(find.byKey(const ValueKey('admin-nav-stock')));
+      await tester.pumpAndSettle();
+      expect(find.text('Stock Management'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('admin-stock-filter-outOfStock')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('admin-stock-restock-v-m1-l-wht')));
+      await tester.pumpAndSettle();
+      expect(store.variantsById['v-m1-l-wht']?.stockQty, 10);
+
+      // Category Management tab: create custom category 'Streetwear'
+      await tester.tap(find.byKey(const ValueKey('admin-nav-categories')));
+      await tester.pumpAndSettle();
+      expect(find.text('Category Management'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('admin-add-category')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('admin-category-label')),
+        'Streetwear',
+      );
+      await tester.tap(find.byKey(const ValueKey('admin-category-save')));
+      await tester.pumpAndSettle();
+      expect(find.text('Streetwear'), findsOneWidget);
+      expect(find.text('STREETWEAR'), findsOneWidget);
+
+      // Custom category appears in Add Product dropdown
+      await tester.tap(find.byKey(const ValueKey('admin-nav-catalog')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('admin-add-product')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('admin-product-category')));
+      await tester.pumpAndSettle();
+      expect(find.text('Streetwear').last, findsOneWidget);
+      await tester.tap(find.text('Streetwear').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
 
       await tester.tap(find.byKey(const ValueKey('admin-nav-users')));
       await tester.pumpAndSettle();

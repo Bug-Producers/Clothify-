@@ -13,11 +13,18 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('Domain Enums', () {
-    test('Category dbValue round-trip', () {
-      for (final c in Category.values) {
+    test('Category dbValue round-trip & custom categories', () {
+      for (final c in Category.defaults) {
         expect(Category.fromDbValue(c.dbValue.toLowerCase()), c);
       }
-      expect(() => Category.fromDbValue('UNKNOWN'), throwsArgumentError);
+      final custom = Category.fromDbValue('STREETWEAR');
+      expect(custom.dbValue, 'STREETWEAR');
+      expect(custom.label, 'Streetwear');
+      expect(
+        Category.fromDbValue('winter_coats').label,
+        'Winter Coats',
+      );
+      expect(() => Category.fromDbValue('   '), throwsArgumentError);
     });
 
     test('ClothingSize dbValue round-trip', () {

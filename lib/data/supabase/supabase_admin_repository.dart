@@ -169,4 +169,58 @@ class SupabaseAdminRepository implements AdminRepository {
       throw ValidationFailure(e.message);
     }
   }
+
+  @override
+  Future<int> adjustVariantStock({
+    required String variantId,
+    int? delta,
+    int? newStockQty,
+  }) async {
+    try {
+      final updated = await _client.rpc<int>(
+        'admin_adjust_variant_stock',
+        params: {
+          'p_variant_id': variantId,
+          'p_delta': delta,
+          'p_new_stock_qty': newStockQty,
+        },
+      );
+      return updated;
+    } on PostgrestException catch (e) {
+      throw ValidationFailure(e.message);
+    }
+  }
+
+  @override
+  Future<String> upsertCategory({
+    String? slug,
+    required String label,
+    int sortOrder = 100,
+  }) async {
+    try {
+      final savedSlug = await _client.rpc<String>(
+        'admin_upsert_category',
+        params: {
+          'p_slug': slug,
+          'p_label': label.trim(),
+          'p_sort_order': sortOrder,
+        },
+      );
+      return savedSlug;
+    } on PostgrestException catch (e) {
+      throw ValidationFailure(e.message);
+    }
+  }
+
+  @override
+  Future<void> deleteCategory(String slug) async {
+    try {
+      await _client.rpc<bool>(
+        'admin_delete_category',
+        params: {'p_slug': slug},
+      );
+    } on PostgrestException catch (e) {
+      throw ValidationFailure(e.message);
+    }
+  }
 }

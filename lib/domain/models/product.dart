@@ -71,12 +71,16 @@ class Product {
     final rawVariants = json['product_variants'] as List<dynamic>? ??
         json['variants'] as List<dynamic>? ??
         const [];
+    final joinedCategory = json['categories'] as Map<String, dynamic>?;
+    final category = joinedCategory != null
+        ? Category.fromJson(joinedCategory)
+        : Category.fromDbValue(json['category'] as String);
     return Product(
       productId: json['product_id'] as String,
       title: json['title'] as String,
       description: json['description'] as String? ?? '',
       price: (json['price'] as num).toDouble(),
-      category: Category.fromDbValue(json['category'] as String),
+      category: category,
       imageUrl: json['image_url'] as String? ?? '',
       averageRating: (json['average_rating'] as num?)?.toDouble() ?? 0.0,
       variants: rawVariants

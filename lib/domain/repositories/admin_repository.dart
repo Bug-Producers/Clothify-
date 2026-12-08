@@ -84,4 +84,39 @@ abstract interface class AdminRepository {
 
   /** Deletes the variant SKU identified by [variantId]. */
   Future<void> deleteVariant(String variantId);
+
+  /**
+   * Adjusts available stock for [variantId] by [delta] or sets an exact [newStockQty].
+   *
+   * @param variantId Target variant SKU UUID.
+   * @param delta Relative positive or negative stock adjustment.
+   * @param newStockQty Absolute stock quantity override (`>= 0`).
+   * @return Resulting non-negative stock quantity.
+   */
+  Future<int> adjustVariantStock({
+    required String variantId,
+    int? delta,
+    int? newStockQty,
+  });
+
+  /**
+   * Creates or updates a customizable product [Category] and returns its slug.
+   *
+   * @param slug Existing category slug to rename/reorder, or `null` to generate from [label].
+   * @param label Display label (`2`–`50` characters).
+   * @param sortOrder Ascending display sort order.
+   * @return Persisted uppercase category slug.
+   */
+  Future<String> upsertCategory({
+    String? slug,
+    required String label,
+    int sortOrder = 100,
+  });
+
+  /**
+   * Deletes the customizable category identified by [slug] when unused.
+   *
+   * @param slug Target category slug.
+   */
+  Future<void> deleteCategory(String slug);
 }

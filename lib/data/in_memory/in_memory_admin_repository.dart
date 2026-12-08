@@ -138,6 +138,10 @@ class InMemoryAdminRepository implements AdminRepository {
     if (price < 0) {
       throw const ValidationFailure('Product price must be >= 0.');
     }
+    final persistedCategory = _store.categoriesBySlug[category.dbValue];
+    if (persistedCategory == null) {
+      throw const ValidationFailure('Category does not exist.');
+    }
 
     if (productId == null) {
       final newId = _store.nextId('prod');
@@ -146,7 +150,7 @@ class InMemoryAdminRepository implements AdminRepository {
         title: title.trim(),
         description: description.trim(),
         price: price,
-        category: category,
+        category: persistedCategory,
         imageUrl: imageUrl.trim(),
       );
       return newId;
@@ -160,7 +164,7 @@ class InMemoryAdminRepository implements AdminRepository {
       title: title.trim(),
       description: description.trim(),
       price: price,
-      category: category,
+      category: persistedCategory,
       imageUrl: imageUrl.trim(),
     );
     return productId;
@@ -240,5 +244,99 @@ class InMemoryAdminRepository implements AdminRepository {
       throw const NotFoundFailure('Variant not found.');
     }
     _store.syncProductVariants(existing.productId);
+  }
+
+  @override
+  Future<int> adjustVariantStock({
+    required String variantId,
+    int? delta,
+    int? newStockQty,
+  }) async {
+    _requireAdmin();
+    final existing = _store.variantsById[variantId];
+    if (existing == null) {
+      throw const NotFoundFailure('Variant not found.');
+    }
+    if (newStockQty == null && delta == null) {
+      throw const ValidationFailure(
+        'Provide either a stock delta or new quantity.',
+      );
+    }
+    final nextQty = newStockQty ?? (existing.stockQty + delta!);
+    if (nextQty < 0) {
+      throw const ValidationFailure('Stock quantity cannot be negative.');
+    }
+    _store.variantsById[variantId] = existing.copyWith(stockQty: nextQty);
+    _store.syncProductVariants(existing.productId);
+    return nextQty;
+  }
+
+  @override
+  Future<String> upsertCategory({
+    String? slug,
+    required String label,
+    int sortOrder = 100,
+  }) async {
+    _requireAdmin();
+    final trimmedLabel = label.trim();
+    if (trimmedLabel.length < 2 || trimmedLabel.length > 50) {
+      throw const ValidationFailure(
+        'Category label must be between 2 and 50 characters.',
+      );
+    }
+    final resolvedSlug = Category.normalizeSlug(
+      (slug == null || slug.trim().isEmpty) ? trimmedLabel : slug,
+    );
+    if (resolvedSlug.length < 2 || resolvedSlug.length > 40) {
+      throw const ValidationFailure(
+        'Category slug must be 2–40 alphanumeric/underscore characters.',
+      );
+    }
+
+    final duplicateLabel = _store.categoriesBySlug.values.any(
+      (c) =>
+          c.dbValue != resolvedSlug &&
+          c.label.trim().toLowerCase() == trimmedLabel.toLowerCase(),
+    );
+    if (duplicateLabel) {
+      throw const ValidationFailure(
+        'Another category already uses that label.',
+      );
+    }
+
+    final updated = Category(
+      dbValue: resolvedSlug,
+      label: trimmedLabel,
+      sortOrder: sortOrder,
+    );
+    _store.categoriesBySlug[resolvedSlug] = updated;
+
+    // Keep embedded Category metadata on existing products synchronized.
+    for (final entry in _store.productsById.entries.toList()) {
+      if (entry.value.category.dbValue == resolvedSlug) {
+        _store.productsById[entry.key] =
+            entry.value.copyWith(category: updated);
+      }
+    }
+
+    return resolvedSlug;
+  }
+
+  @override
+  Future<void> deleteCategory(String slug) async {
+    _requireAdmin();
+    final normalizedSlug = Category.normalizeSlug(slug);
+    final inUse = _store.productsById.values.any(
+      (p) => p.category.dbValue == normalizedSlug,
+    );
+    if (inUse) {
+      throw const ValidationFailure(
+        'Cannot delete a category that still has products assigned.',
+      );
+    }
+    final removed = _store.categoriesBySlug.remove(normalizedSlug);
+    if (removed == null) {
+      throw const NotFoundFailure('Category not found.');
+    }
   }
 }

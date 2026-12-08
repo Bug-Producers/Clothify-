@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:clothify/data/in_memory/seed_data.dart';
+import 'package:clothify/domain/enums/category.dart';
 import 'package:clothify/domain/models/cart.dart';
 import 'package:clothify/domain/models/order.dart';
 import 'package:clothify/domain/models/product.dart';
@@ -24,6 +25,10 @@ class InMemoryStore {
     final admin = SeedData.createAdminUser();
     usersById[admin.userId] = admin;
     passwordsByEmail[admin.email] = SeedData.adminPassword;
+
+    for (final category in Category.defaults) {
+      categoriesBySlug[category.dbValue] = category;
+    }
 
     for (final product in SeedData.createProducts()) {
       productsById[product.productId] = product;
@@ -62,6 +67,7 @@ class InMemoryStore {
 
   final Map<String, UserProfile> usersById = {};
   final Map<String, String> passwordsByEmail = {};
+  final Map<String, Category> categoriesBySlug = {};
   final Map<String, Product> productsById = {};
   final Map<String, ProductVariant> variantsById = {};
   final Map<String, Cart> cartsByUserId = {};

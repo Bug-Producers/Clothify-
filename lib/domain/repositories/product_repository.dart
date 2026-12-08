@@ -66,6 +66,13 @@ class ProductFilter {
  */
 abstract interface class ProductRepository {
   /**
+   * Lists customizable apparel categories ordered for display.
+   *
+   * @return Ordered list of active [Category] entries.
+   */
+  Future<List<Category>> getCategories();
+
+  /**
    * Lists products matching [filter].
    *
    * @param filter Optional category, search, price, and size criteria.
